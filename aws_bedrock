@@ -1,0 +1,111 @@
+1. Objective
+
+To ensure continuous performance, reliability, fairness, privacy, and trustworthiness of AI systems through proactive monitoring, validation, and issue management as part of PSO operational processes.
+
+2. Governance Reference
+Control ID	Description	Ownership
+Manage 2.3.1	Protocols, resources, and metrics are in place for continual monitoring of AI systems’ performance, trustworthiness, and contextual alignment.	PSO + AI Dev
+Manage 4.1.8	Respond to and document detected or reported negative impacts or issues in AI system performance and trustworthiness.	PSO + SecOps
+
+3. Monitoring Domains & Metrics
+A. Validity and Reliability
+| Metric                            | Description                                                                | Monitoring Method                                            | Tools / Data Source                                                | Frequency  | Threshold / Action                      |
+| --------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------ | ---------- | --------------------------------------- |
+| **Performance Metrics**           | Track model accuracy, precision, recall, F1 scores to measure reliability. | Compare inference metrics to baseline weekly.                | CloudWatch Metrics, Bedrock Model Metrics, SageMaker Model Monitor | Weekly     | < 95 % → raise alert & validate model   |
+| **Drift Detection**               | Identify deviation in data distribution or concept drift over time.        | Automated drift detection jobs or data profiling.            | SageMaker Clarify, AWS Glue DataBrew                               | Daily      | Drift > 10 % → retraining or mitigation |
+| **Hallucination Rate**            | Measure frequency of incorrect/misleading AI responses.                    | Compare outputs to gold/reference datasets or user feedback. | Bedrock Guardrails Logs, CloudWatch Logs                           | Daily      | > 5 % rate → open defect ticket         |
+| **System Uptime / Failure Rates** | Track system availability and failure counts.                              | Monitor API 5xx/4xx errors, latency, and downtime.           | CloudWatch Alarms, Lambda Health Checks                            | Continuous | Uptime < 99.9 % → incident escalation   |
+
+B. Fairness
+| Metric                       | Description                                             | Monitoring Method                               | Tools / Data Source             | Frequency | Threshold / Action                      |
+| ---------------------------- | ------------------------------------------------------- | ----------------------------------------------- | ------------------------------- | --------- | --------------------------------------- |
+| **Disparate Impact**         | Detect differences in output across demographic groups. | Calculate outcome ratio between groups.         | SageMaker Clarify, AIF360       | Monthly   | > 20 % gap → bias mitigation required   |
+| **Equal Opportunity Metric** | Assess equal accuracy or recall across sub-groups.      | Evaluate confusion matrices per group.          | Fairlearn / Aequitas / FairTest | Monthly   | Difference > 10 % → fairness review     |
+| **Bias Detection Tools**     | Automated fairness and bias testing pipelines.          | Scheduled fairness scans integrated with CI/CD. | Fairlearn Indicators, Aequitas  | Weekly    | Review logs & submit PSO summary report |
+
+C. Privacy and Security
+| Metric                           | Description                                     | Monitoring Method                            | Tools / Data Source                 | Frequency  | Threshold / Action                          |
+| -------------------------------- | ----------------------------------------------- | -------------------------------------------- | ----------------------------------- | ---------- | ------------------------------------------- |
+| **Data Lineage**                 | Track origin and flow of data for compliance.   | Enable AWS Config rules and S3 object tags.  | AWS Config, Lake Formation          | Continuous | Missing lineage tags → non-compliance alert |
+| **Security Incidents**           | Detect breaches or data exposure attempts.      | Enable continuous security threat detection. | GuardDuty, CloudTrail, Security Hub | Continuous | Any high-severity finding → PSO escalation  |
+| **Compliance Monitoring**        | Ensure alignment with frameworks (GDPR, HIPAA). | Automated compliance checks.                 | AWS Audit Manager, Security Hub     | Monthly    | Non-compliant → create ServiceNow ticket    |
+| **Incident Response Time (IRT)** | Measure time from detection → mitigation.       | SLA-based tracking within incident system.   | CloudWatch Logs, ServiceNow         | Continuous | IRT > 1 hr → review by PSO lead             |
+4. PSO Operational Responsibilities (RACI)
+| Role                                 | Responsibility                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------ |
+| **PSO Team (Responsible)**           | Continuous monitoring, alert triage, documentation of incidents and RCA. |
+| **AI Dev Team (Consulted)**          | Model updates, retraining, performance optimization.                     |
+| **SecOps (Responsible / Consulted)** | Security, compliance, and data privacy monitoring.                       |
+| **Ops Manager (Accountable)**        | Review KPIs, approve mitigation actions, ensure SLA compliance.          |
+| **QA Team (Informed)**               | Validate performance and fairness after fixes.                           |
+
+1. AWS Bedrock (Model Usage)
+| **Component**                         | **Pricing Metric**           | **Approx. Cost**                                  | **PSO Cost Focus**                           |
+| ------------------------------------- | ---------------------------- | ------------------------------------------------- | -------------------------------------------- |
+| Model Inference (Claude, Titan, etc.) | Per 1M input/output tokens   | $0.25 – $75 per 1M tokens depending on model tier | Track input/output ratio, token efficiency   |
+| Guardrails                            | Included in Bedrock API cost | Negligible direct cost                            | Monitor violation count, logging volume      |
+| Provisioned Throughput (if used)      | Hourly                       | $6 – $25/hr (depending on model)                  | Use only for steady-state, high-volume loads |
+
+2. Amazon ECS / AWS Fargate
+| **Component**       | **Pricing Metric**                    | **Approx. Monthly Cost**          | **PSO Cost Focus**                                  |
+| ------------------- | ------------------------------------- | --------------------------------- | --------------------------------------------------- |
+| ECS Tasks (Fargate) | vCPU/hr + Memory/hr                   | 1 vCPU + 2 GB RAM ≈ $29 per month | Right-size containers, auto-scale down in off-hours |
+| Data Transfer       | Per GB (intra-region)                 | ~$0.01/GB                         | Track high API or model traffic                     |
+| ECR Storage         | Per GB-month                          | $0.10/GB (~$1/month typical)      | Enable lifecycle policies                           |
+| ECR API Requests    | First 500 free, $0.09 per 1,000 after | Negligible                        | Clean up unused image versions                      |
+
+3. Amazon CloudWatch (Monitoring & Logging)
+| **Component**  | **Pricing Metric**                     | **Approx. Monthly Cost** | **Optimization Tips**           |
+| -------------- | -------------------------------------- | ------------------------ | ------------------------------- |
+| Metrics        | $0.30 per metric/month (first 10 free) | ~$9 (for 30–40 metrics)  | Delete unused metrics           |
+| Logs Ingestion | $0.50 per GB ingested                  | 10 GB ≈ $5               | Stream logs to S3 for archival  |
+| Logs Storage   | $0.03 per GB/month                     | 100 GB ≈ $3              | Set 30-day retention            |
+| Dashboards     | $3 per dashboard                       | 3 dashboards ≈ $9        | Merge dashboards to reduce cost |
+| Alarms         | $0.10 per alarm/month                  | ~50 alarms = $5          | Keep only critical alarms       |
+
+4.Amazon S3 (Storage for Logs, Data & Outputs)
+| **Component**           | **Pricing Metric**    | **Approx. Monthly Cost** | **PSO Cost Focus**                         |
+| ----------------------- | --------------------- | ------------------------ | ------------------------------------------ |
+| Standard Storage        | $0.023 per GB/month   | 100 GB = $2.30           | Store frequently accessed logs and outputs |
+| Infrequent Access (IA)  | $0.0125 per GB/month  | 500 GB archive = $6.25   | Use lifecycle transitions                  |
+| Glacier Deep Archive    | $0.00099 per GB/month | 1 TB archive = $1        | Ideal for long-term compliance storage     |
+| Data Transfer (GET/PUT) | Per request           | <$1/month typical        | Optimize large data movements              |
+
+PSO Focus:
+
+Apply S3 Lifecycle Policies (Standard → IA → Glacier).
+Compress log archives before storage.
+Enable S3 Storage Lens for usage trend reporting.
+
+5. AWS Config (Compliance & Resource Tracking)
+| **Component**             | **Pricing Metric**         | **Approx. Monthly Cost**        | **PSO Cost Focus**                  |
+| ------------------------- | -------------------------- | ------------------------------- | ----------------------------------- |
+| Configuration Items (CIs) | $0.003 per recorded item   | Typical ~2,000 items = $6/month | Review rule frequency               |
+| Custom Config Rules       | $0.001 per rule evaluation | 50 rules = $1.50/month          | Disable unused rules                |
+| Snapshot Storage          | Stored in S3               | ~$0.50/month                    | Apply retention on Config snapshots |
+
+PSO Focus:
+
+Use AWS Config for tracking Guardrails, IAM policies, and Bedrock access.
+Review non-compliant resources monthly.
+
+6. Amazon SNS / SQS (Alerts & Event Handling)
+| **Component**     | **Pricing Metric**     | **Approx. Monthly Cost** | **PSO Cost Focus**                             |
+| ----------------- | ---------------------- | ------------------------ | ---------------------------------------------- |
+| **Amazon SNS**    | $0.50 per 1M publishes | Typical 100K = $0.05     | Use SNS for CloudWatch and cost alerts         |
+| **Amazon SQS**    | $0.40 per 1M requests  | Typical 50K = $0.02      | Used for async message queuing in ECS workflow |
+| **Data Transfer** | Standard AWS rate      | <$0.01                   | Minimal                                        |
+
+Monthly Cost Summary (Mid-Scale Production Environment)
+| **Service**                            | **Approx. Cost (USD)** | **% Contribution** |
+| -------------------------------------- | ---------------------- | ------------------ |
+| AWS Bedrock (Model Inference)          | $450                   | 65 %               |
+| ECS + Fargate                          | $180                   | 26 %               |
+| CloudWatch (Metrics, Logs, Dashboards) | $25                    | 4 %                |
+| S3 (Storage & Archives)                | $10                    | 1 %                |
+| API Gateway                            | $7                     | 1 %                |
+| VPC (Endpoints + NAT)                  | $15                    | 2 %                |
+| SNS / SQS                              | $1                     | <1 %               |
+| AWS Config                             | $6                     | <1 %               |
+| ECR (Image Storage)                    | $2                     | <1 %               |
+| **Total Monthly Estimate**             | **≈ $696 USD**         | **100 %**          |
